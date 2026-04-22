@@ -1,32 +1,36 @@
-import os
 import time
-import requests
+from db import init_db, is_new_listing, save_listing
+from watcher import fetch_listings
+from notifier import send_telegram_message
 
-def send_telegram_message(text: str) -> None:
-    token = os.getenv("TELEGRAM_BOT_TOKEN")
-    chat_id = os.getenv("TELEGRAM_CHAT_ID")
+CHECK_INTERVAL_SECONDS = 120
 
-    if not token or not chat_id:
-        raise RuntimeError("Variables TELEGRAM_BOT_TOKEN ou TELEGRAM_CHAT_ID manquantes")
-
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = {
-        "chat_id": chat_id,
-        "text": text
-    }
-
-    response = requests.post(url, json=payload, timeout=15)
-    response.raise_for_status()
+def format_alert(listing: dict) -> str:
+    return (
+        f"🏠 Nouvelle location Paris détectée\n\n"
+        f"📌 {listing['title']}\n"
+        f"💰 {listing.get('price', 'N/A')}\n"
+        f"🔗 {listing['url']}"
+    )
 
 if __name__ == "__main__":
-    sent = False
+    init_db()
 
     while True:
         try:
-            if not sent:
-                send_telegram_message("Test Railway OK ✅")
-                sent = True
-            time.sleep(60)
+            listings = fetch_listings()
+
+            for listing in listings:
+                external_id = listing["external_id"]
+
+                if is_new_listing(external_id):
+                    save_listing(listing)
+                    send_telegram_message(format_alert(listing))
+                    time.sleep(2)
+
+            print("Cycle terminé", flush=True)
+            time.sleep(CHECK_INTERVAL_SECONDS)
+
         except Exception as e:
             print(f"Erreur: {e}", flush=True)
-            time.sleep(60)
+            time.sleep(CHECK_INTERVAL_SECONDS)
