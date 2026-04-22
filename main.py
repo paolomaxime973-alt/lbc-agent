@@ -1,4 +1,5 @@
 import os
+import time
 import requests
 
 def send_telegram_message(text: str) -> None:
@@ -18,4 +19,14 @@ def send_telegram_message(text: str) -> None:
     response.raise_for_status()
 
 if __name__ == "__main__":
-    send_telegram_message("Test Railway OK ✅")
+    sent = False
+
+    while True:
+        try:
+            if not sent:
+                send_telegram_message("Test Railway OK ✅")
+                sent = True
+            time.sleep(60)
+        except Exception as e:
+            print(f"Erreur: {e}", flush=True)
+            time.sleep(60)
